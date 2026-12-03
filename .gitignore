@@ -1,0 +1,10 @@
+*-secret.yaml
+*.agekey
+*.key
+*.pem
+.env*
+keys.txt
+.idea/
+__pycache__/
+*.pyc
+graphify-out/

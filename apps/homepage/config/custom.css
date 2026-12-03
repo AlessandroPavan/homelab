@@ -1,0 +1,54 @@
+/* Modern Glassmorphic Theme for Homepage */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-attachment: fixed;
+}
+
+/* Translucent frosted glass effect on cards & widgets */
+div[class*="bg-theme-"] {
+  background-color: rgba(15, 23, 42, 0.55) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 0.85rem !important;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* Card hover animation with subtle glowing border */
+div[class*="bg-theme-"]:hover {
+  background-color: rgba(30, 41, 59, 0.7) !important;
+  border-color: rgba(99, 102, 241, 0.4) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 0 15px rgba(99, 102, 241, 0.15) !important;
+  transform: translateY(-2px) !important;
+}
+
+/* Search bar and input polish */
+input[type="text"] {
+  background-color: rgba(15, 23, 42, 0.6) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 0.75rem !important;
+  transition: border-color 0.2s ease;
+}
+
+input[type="text"]:focus {
+  border-color: rgba(99, 102, 241, 0.6) !important;
+  outline: none !important;
+}
+
+/* Sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}

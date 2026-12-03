@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - actual
+  - calendar-filter
+  - cloudflare-tunnel
+  - couchdb
+  - dozzle
+  - gitea
+  - gitea-runner
+  - homepage
+  - impostor-game
+  - it-tools
+  - keycloak
+  - kosbeaches
+  - kosbeaches-fe
+  - media
+  - monitoring
+  - netalertx
+  - redis
+  - renovate
+  - scrutiny
+  - shared_postgres
+  - speedtest-tracker
+  - uptime-kuma

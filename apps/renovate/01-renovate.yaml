@@ -1,0 +1,73 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: renovate
+
+---
+# Config "globale" del bot. Le regole per il repo stanno in /renovate.json.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: renovate-config
+  namespace: renovate
+data:
+  config.js: |
+    module.exports = {
+      platform: 'gitea',
+      endpoint: 'https://gitea.lab.example.com/api/v1',
+      gitAuthor: 'Renovate Bot <renovate@lab.example.com>',
+      repositories: ['your-user/homelab'],
+      onboarding: false,
+      requireConfig: 'required',
+      cacheDir: '/tmp/renovate/cache',
+    };
+
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: renovate
+  namespace: renovate
+spec:
+  schedule: "0 6,18 * * *"
+  timeZone: Europe/Rome
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: renovate
+              image: ghcr.io/renovatebot/renovate:44.251.0
+              env:
+                - name: RENOVATE_CONFIG_FILE
+                  value: /config/config.js
+                - name: LOG_LEVEL
+                  value: info
+              envFrom:
+                # RENOVATE_TOKEN (utente Gitea "renovate"), RENOVATE_GITHUB_COM_TOKEN (opzionale, changelog)
+                - secretRef:
+                    name: renovate-secret
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  memory: 1536Mi
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                - name: tmp
+                  mountPath: /tmp/renovate
+          volumes:
+            - name: config
+              configMap:
+                name: renovate-config
+            - name: tmp
+              emptyDir: {}

@@ -1,0 +1,82 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: calendar-filter
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: calendar-filter
+  namespace: calendar-filter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: calendar-filter
+  template:
+    metadata:
+      labels:
+        app: calendar-filter
+    spec:
+      containers:
+      - name: calendar-filter
+        image: registry.example.com/your-user/calendar-filter:edge
+        ports:
+        - containerPort: 8080
+        env:
+          # Heap proporzionato al limit del container (default JVM: 25% degli 8G del nodo)
+          - name: JAVA_TOOL_OPTIONS
+            value: "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError"
+        resources:
+          requests:
+            cpu: 20m
+            memory: 128Mi
+          limits:
+            memory: 256Mi
+        # readinessProbe:
+        #   httpGet:
+        #     path: /
+        #     port: 8090
+        #   initialDelaySeconds: 10
+        #   periodSeconds: 5
+        # livenessProbe:
+        #   httpGet:
+        #     path: /
+        #     port: 8090
+        #   initialDelaySeconds: 320
+        #   periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: calendar-filter
+  namespace: calendar-filter
+spec:
+  selector:
+    app: calendar-filter
+  ports:
+  - port: 80
+    targetPort: 8080
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: calendar-filter
+  namespace: calendar-filter
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`calendar-filter.lab.example.com`)
+      kind: Rule
+      services:
+        - name: calendar-filter
+          port: 80
+  tls:
+    certResolver: cloudflare
+    domains:
+      - main: "example.com"
+        sans:
+          - "*.example.com"
+          - "*.lab.example.com"

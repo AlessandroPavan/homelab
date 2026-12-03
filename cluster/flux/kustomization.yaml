@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: flux-system
+
+resources:
+  - 01-secret.example.yaml
+  - 02-gitrepository.yaml
+  - 03-kustomization.yaml
+  - 04-telegram-secret.example.yaml
+  - 05-notifications.yaml

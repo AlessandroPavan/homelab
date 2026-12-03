@@ -1,0 +1,23 @@
+- Cloud & Network:
+    - Cloudflare:
+        - icon: cloudflare.png
+          href: https://dash.cloudflare.com/
+          abbr: CF
+    - Raspberry Pi:
+        - icon: raspberry-pi.png
+          href: https://www.raspberrypi.com/documentation/
+          abbr: RPI
+- DevOps & Git:
+    - GitHub:
+        - icon: github.png
+          href: https://github.com/
+          abbr: GH
+    - Docker Hub:
+        - icon: docker.png
+          href: https://hub.docker.com/
+          abbr: DH
+- Community:
+    - Reddit Selfhosted:
+        - icon: reddit.png
+          href: https://www.reddit.com/r/selfhosted/
+          abbr: SH

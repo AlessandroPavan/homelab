@@ -1,0 +1,166 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: scrutiny
+
+---
+# PV / PVC
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: scrutiny-pv
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /mnt/m2/cluster/data/scrutiny
+    type: DirectoryOrCreate
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: scrutiny-pvc
+  namespace: scrutiny
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+  storageClassName: local-path
+  volumeName: scrutiny-pv
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: scrutiny-config
+  namespace: scrutiny
+data:
+  collector.yaml: |
+    version: 1
+    devices:
+      - device: /dev/sda
+        type: 'sat,16'
+      - device: /dev/sdb
+        type: 'sat,16'
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scrutiny
+  namespace: scrutiny
+  labels:
+    app: scrutiny
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: scrutiny
+  template:
+    metadata:
+      labels:
+        app: scrutiny
+    spec:
+      containers:
+        - name: scrutiny
+          image: ghcr.io/analogj/scrutiny:v0.10.0-omnibus
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: SCRUTINY_WEB_PORT
+              value: "8080"
+            - name: TZ
+              value: "Europe/Rome"
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          securityContext:
+            privileged: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: scrutiny-data
+              mountPath: /opt/scrutiny/config
+              subPath: config
+            - name: scrutiny-collector-cfg
+              mountPath: /opt/scrutiny/config/collector.yaml
+              subPath: collector.yaml
+            - name: scrutiny-data
+              mountPath: /opt/scrutiny/influxdb
+              subPath: influxdb
+            - name: udev
+              mountPath: /run/udev
+              readOnly: true
+            - name: dev
+              mountPath: /dev
+      volumes:
+        - name: scrutiny-collector-cfg
+          configMap:
+            name: scrutiny-config
+        - name: scrutiny-data
+          persistentVolumeClaim:
+            claimName: scrutiny-pvc
+        - name: udev
+          hostPath:
+            path: /run/udev
+            type: Directory
+        - name: dev
+          hostPath:
+            path: /dev
+            type: Directory
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scrutiny
+  namespace: scrutiny
+  labels:
+    app: scrutiny
+spec:
+  type: ClusterIP
+  selector:
+    app: scrutiny
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: scrutiny
+  namespace: scrutiny
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`scrutiny.lab.example.com`)
+      kind: Rule
+      services:
+        - name: scrutiny
+          port: 8080
+  tls:
+    certResolver: cloudflare
+    domains:
+      - main: "example.com"
+        sans:
+          - "*.example.com"
+          - "*.lab.example.com"

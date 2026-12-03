@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traefik
+  namespace: traefik
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: traefik
+  template:
+    metadata:
+      labels:
+        app: traefik
+    spec:
+      serviceAccountName: traefik
+      containers:
+        - name: traefik
+          image: traefik:v3.7.19
+          args:
+            - --api.dashboard=true
+            - --entrypoints.web.address=:80
+            - --entrypoints.websecure.address=:443
+            - --entrypoints.postgres.address=:5432
+            # - --entrypoints.web.http.redirections.entrypoint.to=websecure
+            # - --entrypoints.web.http.redirections.entrypoint.scheme=https
+            - --providers.kubernetescrd=true
+            - --providers.kubernetesingress=true
+            # Hardening raccomandato dalla guida di migrazione v3.7 (GHSA-g55h, GHSA-rh7m)
+            - --providers.kubernetescrd.crossProviderNamespaces=traefik   # solo il ns traefik può usare api@internal & co.
+            - --providers.kubernetescrd.defaultTLSResourcesNamespace=traefik
+            - --providers.kubernetescrd.safeNaming=true
+            - --providers.kubernetesingress.crossProviderNamespaces=traefik
+            - --core.strictTLSOptions=true
+            - --certificatesresolvers.cloudflare.acme.dnschallenge=true
+            - --certificatesresolvers.cloudflare.acme.dnschallenge.provider=cloudflare
+            - --certificatesresolvers.cloudflare.acme.dnschallenge.resolvers=1.1.1.1:53,8.8.8.8:53
+            - --certificatesresolvers.cloudflare.acme.email=you@example.com
+            - --certificatesresolvers.cloudflare.acme.storage=/acme/acme.json
+          env:
+            - name: CLOUDFLARE_DNS_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cloudflare-token
+                  key: CLOUDFLARE_DNS_API_TOKEN
+          ports:
+            - name: web
+              containerPort: 80
+            - name: websecure
+              containerPort: 443
+            - name: dashboard
+              containerPort: 8080
+          volumeMounts:
+            - name: acme
+              mountPath: /acme
+      volumes:
+        - name: acme
+          persistentVolumeClaim:
+            claimName: traefik-acme-pvc

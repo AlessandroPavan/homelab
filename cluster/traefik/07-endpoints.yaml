@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: docker-host
+  namespace: traefik
+subsets:
+  - addresses:
+      - ip: 192.0.2.10    # IP Raspberry, una volta sola
+    ports:
+      - name: http
+        port: 80

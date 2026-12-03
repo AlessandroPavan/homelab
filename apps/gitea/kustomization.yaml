@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: gitea
+
+resources:
+  - 01-namespace.yaml
+  - 02-secret.example.yaml
+  - 03-gitea-data-pvc.yaml
+  - 07-gitea-deployment.yaml
+  - 08-gitea-svc.yaml
+  - 09-ingressroute.yaml

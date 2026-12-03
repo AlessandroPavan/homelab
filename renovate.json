@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":dependencyDashboard", ":semanticCommits"],
+  "timezone": "Europe/Rome",
+  "labels": ["renovate"],
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 15,
+  "kubernetes": {
+    "managerFilePatterns": ["/^(apps|cluster)/.+\\.ya?ml$/"]
+  },
+  "flux": {
+    "managerFilePatterns": ["/^(apps|cluster)/.+\\.ya?ml$/"]
+  },
+  "ignorePaths": ["**/*.sops.yaml", "**/*-sealed.yaml", "**/dashboards/**"],
+  "packageRules": [
+    {
+      "description": "Immagini proprie (CI Gitea, tag :develop/:edge): fuori da Renovate",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["registry.example.com/**"],
+      "enabled": false
+    },
+    {
+      "description": "Major di database e identity provider richiedono una migrazione manuale",
+      "matchPackageNames": ["docker.io/library/postgres", "postgres", "treehouses/couchdb", "quay.io/keycloak/keycloak"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Tag linuxserver: X.Y.Z[.B]-lsNNN",
+      "matchPackageNames": ["lscr.io/linuxserver/**"],
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?-ls(?<revision>\\d+)$"
+    },
+    {
+      "description": "Scrutiny: solo la variante omnibus",
+      "matchPackageNames": ["ghcr.io/analogj/scrutiny"],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<compatibility>omnibus)$"
+    },
+    {
+      "description": "Docker in Docker del runner: solo tag -dind",
+      "matchPackageNames": ["docker"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<compatibility>dind)$"
+    }
+  ]
+}

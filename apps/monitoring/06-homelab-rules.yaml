@@ -1,0 +1,28 @@
+# Regole custom in aggiunta a quelle di default del chart.
+# KubePodCrashLooping (15m), KubeJobFailed (15m) e KubeContainerWaiting (1h)
+# esistono già: qui solo gli errori che vogliamo sapere prima di un'ora.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: homelab-pods
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack # richiesto dal ruleSelector di Prometheus
+spec:
+  groups:
+    - name: homelab.pods
+      rules:
+        - alert: HomelabContainerBloccato
+          expr: |
+            max by (namespace, pod, container, reason) (
+              kube_pod_container_status_waiting_reason{
+                job="kube-state-metrics",
+                reason=~"ImagePullBackOff|ErrImagePull|InvalidImageName|CreateContainerConfigError|CreateContainerError"
+              }
+            ) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }} bloccato: {{ $labels.reason }}"
+            description: "Il container {{ $labels.container }} non parte da più di 15 minuti ({{ $labels.reason }}). Controlla nome/tag immagine, registry o Secret/ConfigMap mancanti."

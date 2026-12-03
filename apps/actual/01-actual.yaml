@@ -1,0 +1,146 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: actual
+
+---
+# Budget, conti e credenziali bank sync. In /mnt/m2/cluster: incluso nel backup borg.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: actual-pv
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /mnt/m2/cluster/data/actual
+    type: DirectoryOrCreate
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: actual-pvc
+  namespace: actual
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+  storageClassName: local-path
+  volumeName: actual-pv
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: actual
+  namespace: actual
+  labels:
+    app: actual
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: actual
+  template:
+    metadata:
+      labels:
+        app: actual
+    spec:
+      # Il Service si chiama "actual": Kubernetes inietterebbe ACTUAL_PORT=tcp://10.43.x.x:5006,
+      # che Actual legge come porta di ascolto ("ports must be within range 0 - 65535").
+      enableServiceLinks: false
+      containers:
+        - name: actual
+          image: actualbudget/actual-server:26.11.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TZ
+              value: "Europe/Rome"
+            # Dietro Traefik: i proxy della rete pod (10.42.0.0/16) sono gia' tra i
+            # trustedProxies di default di Actual (reti private), quindi nessuna variabile extra.
+          ports:
+            - name: http
+              containerPort: 5006
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 1000m
+              memory: 384Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5006
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5006
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: actual-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: actual
+  namespace: actual
+  labels:
+    app: actual
+spec:
+  type: ClusterIP
+  selector:
+    app: actual
+  ports:
+    - name: http
+      port: 5006
+      targetPort: 5006
+      protocol: TCP
+
+---
+# Solo LAN: *.lab.example.com risolve su 192.0.2.10, nessun hostname nel Cloudflare Tunnel.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: actual
+  namespace: actual
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`actual.lab.example.com`)
+      kind: Rule
+      services:
+        - name: actual
+          port: 5006
+  tls:
+    certResolver: cloudflare
+    domains:
+      - main: "example.com"
+        sans:
+          - "*.example.com"
+          - "*.lab.example.com"

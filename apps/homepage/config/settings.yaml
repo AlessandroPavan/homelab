@@ -1,0 +1,47 @@
+title: "Homelab"
+favicon: https://raw.githubusercontent.com/walkxcode/dashboard-icons/main/png/raspberry-pi.png
+theme: dark
+color: slate
+headerStyle: boxed
+statusStyle: dot
+cardBlur: sm
+target: _blank
+hideVersion: false
+background:
+  image: https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=2560&q=80
+  blur: md
+  brightness: 45
+  opacity: 80
+layout:
+  Media Stack:
+    style: row
+    columns: 3
+    icon: mdi-multimedia
+  Monitoring:
+    style: row
+    columns: 4
+    icon: mdi-chart-donut
+  Infrastructure & Security:
+    style: row
+    columns: 4
+    icon: mdi-server-network
+  Development & Tools:
+    style: row
+    columns: 2
+    icon: mdi-code-braces
+  Personal Apps:
+    style: row
+    columns: 2
+    icon: mdi-rocket-launch
+  Cloud & Network:
+    style: row
+    columns: 2
+    icon: mdi-cloud
+  DevOps & Git:
+    style: row
+    columns: 2
+    icon: mdi-git
+  Community:
+    style: row
+    columns: 1
+    icon: mdi-account-group

@@ -1,0 +1,90 @@
+- Media Stack:
+    - Jellyfin:
+        icon: jellyfin.png
+        siteMonitor: http://jellyfin.media.svc:8096
+        href: https://jellyfin.lab.example.com
+        description: Media server & streaming
+        widget:
+          type: jellyfin
+          url: http://jellyfin.media.svc:8096
+          key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
+          version: 2
+          enableBlocks: true
+          enableNowPlaying: true
+          enableUser: true
+          enableMediaControl: false
+          showEpisodeNumber: true
+          expandOneStreamToTwoRows: false
+
+- Monitoring:
+    - Uptime Kuma:
+        icon: uptime-kuma.png
+        siteMonitor: http://uptime-kuma.uptime-kuma.svc:3001
+        href: https://uptime.lab.example.com
+        description: Status page & uptime monitors
+        widget:
+          type: uptimekuma
+          url: http://uptime-kuma.uptime-kuma.svc:3001
+          slug: default
+    - Grafana:
+        icon: grafana.png
+        siteMonitor: http://kube-prometheus-stack-grafana.monitoring.svc:80
+        href: https://grafana.lab.example.com
+        description: Prometheus metrics & dashboards
+    - Scrutiny:
+        icon: scrutiny.png
+        siteMonitor: http://scrutiny.scrutiny.svc:8080
+        href: https://scrutiny.lab.example.com
+        description: SSD M.2 & 1TB HDD S.M.A.R.T. health
+        widget:
+          type: scrutiny
+          url: http://scrutiny.scrutiny.svc:8080
+    - Speedtest Tracker:
+        icon: speedtest-tracker.png
+        siteMonitor: http://speedtest-tracker.speedtest-tracker.svc:80
+        href: https://speedtest.lab.example.com
+        description: Internet speed & latency tracker
+
+- Infrastructure & Security:
+    - NetAlertX:
+        icon: netalertx.png
+        siteMonitor: http://netalertx.netalertx.svc:20211
+        href: https://netalertx.lab.example.com
+        description: LAN intruder & WiFi scanner
+    - Dozzle:
+        icon: dozzle.png
+        siteMonitor: http://dozzle.dozzle.svc:8080
+        href: https://dozzle.lab.example.com
+        description: Real-time container log streamer
+    - Traefik:
+        icon: traefik.png
+        siteMonitor: http://traefik-dashboard.traefik.svc:8080
+        href: https://traefik.lab.example.com
+        description: Edge ingress & Cloudflare TLS router
+        widget:
+          type: traefik
+          url: http://traefik-dashboard.traefik.svc:8080
+
+- Development & Tools:
+    - Gitea:
+        icon: gitea.png
+        siteMonitor: http://gitea.gitea.svc:3000
+        href: https://gitea.lab.example.com
+        description: Self-hosted Git & CI/CD platform
+    - IT-Tools:
+        icon: it-tools.png
+        siteMonitor: http://it-tools.it-tools.svc:80
+        href: https://it-tools.lab.example.com
+        description: Web developer & sysadmin utilities
+
+- Personal Apps:
+    - Impostor Game:
+        icon: mdi-controller
+        siteMonitor: http://impostor-client.impostor-game.svc:80
+        href: https://impostor.lab.example.com
+        description: Multiplayer social game (Spring Boot + SPA)
+    - Kosbeaches:
+        icon: mdi-island
+        siteMonitor: http://kosbeaches-fe.kosbeaches-fe.svc:80
+        href: https://kosbeaches.lab.example.com
+        description: Beach discovery & travel guide

@@ -1,0 +1,41 @@
+# Notifiche Flux su Telegram (stesso bot di Alertmanager).
+# Il token sta in 04-telegram-secret.sops.yaml; il chat id da solo non è un segreto
+# (senza token non permette di scrivere nella chat).
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: telegram
+  namespace: flux-system
+spec:
+  type: telegram
+  address: https://api.telegram.org
+  channel: "-1000000000000:1"  # gruppo HOMELAB, topic Flux
+  secretRef:
+    name: telegram-token
+---
+# Solo errori: reconcile fallito, build kustomize rotta, secret non decifrabile,
+# health check fallito, upgrade Helm fallito, repo/chart non raggiungibile.
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: flux-errors
+  namespace: flux-system
+spec:
+  providerRef:
+    name: telegram
+  eventSeverity: error
+  eventMetadata:
+    summary: "Homelab k3s"
+  eventSources:
+    - kind: GitRepository
+      name: "*"
+      namespace: flux-system
+    - kind: Kustomization
+      name: "*"
+      namespace: flux-system
+    - kind: HelmRepository
+      name: "*"
+      namespace: monitoring
+    - kind: HelmRelease
+      name: "*"
+      namespace: monitoring

@@ -1,0 +1,13 @@
+# flux/gitrepository.yaml
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: homelab
+  namespace: flux-system
+spec:
+  interval: 1m
+  url: https://registry.example.com/your-user/homelab.git
+  ref:
+    branch: main
+  secretRef:
+    name: homelab-auth

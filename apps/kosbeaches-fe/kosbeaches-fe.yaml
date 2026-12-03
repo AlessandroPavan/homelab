@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kosbeaches-fe
+  namespace: kosbeaches-fe
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kosbeaches-fe
+  template:
+    metadata:
+      labels:
+        app: kosbeaches-fe
+    spec:
+      containers:
+      - name: kosbeaches-fe
+        image: registry.example.com/your-user/kosbeaches-fe:develop
+        imagePullPolicy: Always
+        ports:
+          - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kosbeaches-fe
+  namespace: kosbeaches-fe
+spec:
+  selector:
+    app: kosbeaches-fe
+  ports:
+  - port: 80
+    targetPort: 80
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: kosbeaches-fe
+  namespace: kosbeaches-fe
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`kosbeaches.lab.example.com`)
+      kind: Rule
+      services:
+        - name: kosbeaches-fe
+          port: 80
+  tls:
+    certResolver: cloudflare
+    domains:
+      - main: "example.com"
+        sans:
+          - "*.example.com"
+          - "*.lab.example.com"
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: kosbeaches-fe-public
+  namespace: kosbeaches-fe
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: Host(`kosbeaches.example.com`)
+      kind: Rule
+      services:
+        - name: kosbeaches-fe
+          port: 80

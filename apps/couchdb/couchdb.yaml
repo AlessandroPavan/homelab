@@ -1,0 +1,162 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: couchdb
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: couchdb-secret
+  namespace: couchdb
+type: Opaque
+stringData:
+  COUCHDB_PASSWORD: CHANGE_ME
+  COUCHDB_USER: CHANGE_ME
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: couchdb-config
+  namespace: couchdb
+data:
+  99-cors.ini: |
+    [cors]
+    credentials = true
+    origins = *
+    methods = GET, PUT, POST, HEAD, DELETE, OPTIONS
+    headers = accept, authorization, content-type, origin, CF-Access-Client-Id, CF-Access-Client-Secret
+    [httpd]
+    enable_cors = true
+    bind_address = 0.0.0.0
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: couchdb-data-pv
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: /mnt/m2/cluster/data/couchdb/data
+  storageClassName: manual
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: couchdb-data
+  namespace: couchdb
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: manual
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: couchdb
+  namespace: couchdb
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: couchdb
+  template:
+    metadata:
+      labels:
+        app: couchdb
+    spec:
+      initContainers:
+      - name: copy-config
+        image: busybox:1.38.0
+        command:
+        - sh
+        - -c
+        - cp /config-ro/99-cors.ini /config-rw/99-cors.ini && chown 5984:5984 /config-rw/99-cors.ini
+        volumeMounts:
+        - name: config-ro
+          mountPath: /config-ro
+        - name: config-rw
+          mountPath: /config-rw
+      containers:
+      - name: couchdb
+        image: treehouses/couchdb:2.1.0
+        ports:
+        - containerPort: 5986
+        env:
+        - name: COUCHDB_USER
+          valueFrom:
+            secretKeyRef:
+              name: couchdb-secret
+              key: COUCHDB_USER
+        - name: COUCHDB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: couchdb-secret
+              key: COUCHDB_PASSWORD
+        volumeMounts:
+        - name: data
+          mountPath: /opt/couchdb/data
+        - name: config-rw
+          mountPath: /opt/couchdb/etc/local.d
+        # readinessProbe:
+        #   httpGet:
+        #     path: /
+        #     port: 5984
+        #   initialDelaySeconds: 10
+        #   periodSeconds: 5
+        # livenessProbe:
+        #   httpGet:
+        #     path: /
+        #     port: 5984
+        #   initialDelaySeconds: 320
+        #   periodSeconds: 30
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: couchdb-data
+      - name: config-ro
+        configMap:
+          name: couchdb-config
+      - name: config-rw
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: couchdb
+  namespace: couchdb
+spec:
+  selector:
+    app: couchdb
+  ports:
+  - port: 5986
+    targetPort: 5986
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: couchdb
+  namespace: couchdb
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`couchdb.lab.example.com`)
+      kind: Rule
+      services:
+        - name: couchdb
+          port: 5986
+  tls:
+    certResolver: cloudflare
+    domains:
+      - main: "example.com"
+        sans:
+          - "*.example.com"
+          - "*.lab.example.com"

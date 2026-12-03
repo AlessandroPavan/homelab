@@ -1,0 +1,250 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-prometheus-stack
+  namespace: monitoring
+spec:
+  interval: 30m
+
+  chart:
+    spec:
+      chart: kube-prometheus-stack
+      version: "87.18.1"
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+
+  values:
+    # 1. Disattivazione componenti non presenti o embedded in k3s
+    # Evita falsi allarmi continui e spreco di cicli CPU/RAM sul Raspberry Pi
+    kubeControllerManager:
+      enabled: false
+    kubeScheduler:
+      enabled: false
+    kubeProxy:
+      enabled: false
+    kubeEtcd:
+      enabled: false
+
+    # 1b. Cardinalita': in k3s apiserver e kubelet espongono decine di migliaia di serie
+    # istogramma (*_bucket) che nessuna dashboard/regola del repo usa (~50% della RAM di Prometheus).
+    kubeApiServer:
+      serviceMonitor:
+        metricRelabelings:
+          - sourceLabels: [__name__]
+            regex: "(apiserver_request_duration_seconds|apiserver_request_sli_duration_seconds|apiserver_request_body_size_bytes|apiserver_response_sizes|apiserver_watch_.*|etcd_request_duration_seconds|workqueue_queue_duration_seconds|workqueue_work_duration_seconds)_bucket"
+            action: drop
+    kubelet:
+      serviceMonitor:
+        metricRelabelings:
+          - sourceLabels: [__name__]
+            regex: "(apiserver_request_duration_seconds|apiserver_request_sli_duration_seconds|apiserver_request_body_size_bytes|apiserver_response_sizes|apiserver_watch_.*|etcd_request_duration_seconds|workqueue_queue_duration_seconds|workqueue_work_duration_seconds)_bucket"
+            action: drop
+    # Regole di default che dipendono dagli istogrammi droppati sopra
+    defaultRules:
+      rules:
+        kubeApiserverAvailability: false
+        kubeApiserverBurnrate: false
+        kubeApiserverHistogram: false
+        kubeApiserverSlos: false
+
+    # 2. Tuning Grafana & SSO Keycloak
+    grafana:
+      enabled: true
+      replicas: 0
+      envValueFrom:
+        GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+          secretKeyRef:
+            name: grafana-sso-secret
+            key: client-secret
+      grafana.ini:
+        server:
+          root_url: https://grafana.lab.example.com
+        auth.generic_oauth:
+          enabled: true
+          name: Keycloak
+          allow_sign_up: true
+          auto_login: false
+          client_id: grafana
+          scopes: openid email profile offline_access roles
+          auth_url: https://auth.lab.example.com/realms/homelab/protocol/openid-connect/auth
+          token_url: https://auth.lab.example.com/realms/homelab/protocol/openid-connect/token
+          api_url: https://auth.lab.example.com/realms/homelab/protocol/openid-connect/userinfo
+          role_attribute_path: "contains(realm_access.roles[*], 'admin') && 'Admin' || contains(resource_access.grafana.roles[*], 'admin') && 'Admin' || contains(roles[*], 'admin') && 'Admin' || contains(realm_access.roles[*], 'editor') && 'Editor' || contains(roles[*], 'editor') && 'Editor' || 'Viewer'"
+          role_attribute_strict: false
+          allow_assign_grafana_admin: true
+      resources:
+        requests:
+          cpu: 50m
+          memory: 256Mi
+        limits:
+          cpu: 1000m
+          memory: 768Mi
+
+    # 3. Ottimizzazione Prometheus (Protezione RAM e SSD per RPi5)
+    prometheus:
+      enabled: true
+      prometheusSpec:
+        remoteWriteDashboards: false
+        serviceMonitorSelector:
+          matchLabels:
+            release: kube-prometheus-stack
+        retention: 7d
+        retentionSize: 10GiB
+        # TSDB sull'M.2 invece che emptyDir sulla SD (scritture continue + compaction
+        # saturavano la SD; i dati inoltre si perdevano a ogni riavvio del pod).
+        # PV statico in 07-prometheus-pv.yaml.
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: local-path
+              volumeName: prometheus-pv
+              accessModes: ["ReadWriteOnce"]
+              resources:
+                requests:
+                  storage: 12Gi
+        # hostPath non applica fsGroup: la directory va resa scrivibile da uid 1000
+        initContainers:
+          - name: fix-permissions
+            image: busybox:1.38.0
+            command: ["sh", "-c", "mkdir -p /prometheus/prometheus-db && chown -R 1000:2000 /prometheus"]
+            securityContext:
+              runAsUser: 0
+              runAsNonRoot: false
+            volumeMounts:
+              - name: prometheus-kube-prometheus-stack-prometheus-db
+                mountPath: /prometheus
+        # Probe piu' tolleranti (default timeout 3s) ai picchi di iowait
+        containers:
+          - name: prometheus
+            livenessProbe:
+              httpGet:
+                path: /-/healthy
+                port: http-web
+                scheme: HTTP
+              periodSeconds: 10
+              timeoutSeconds: 10
+              failureThreshold: 6
+            readinessProbe:
+              httpGet:
+                path: /-/ready
+                port: http-web
+                scheme: HTTP
+              periodSeconds: 10
+              timeoutSeconds: 10
+              failureThreshold: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 1000m
+            memory: 850Mi
+
+    # 4. Configurazione Alertmanager & Notifiche Telegram
+    alertmanager:
+      enabled: true
+      alertmanagerSpec:
+        # Montato in /etc/alertmanager/secrets/alertmanager-telegram/
+        secrets:
+          - alertmanager-telegram
+        resources:
+          requests:
+            cpu: 20m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 100Mi
+      config:
+        global:
+          resolve_timeout: 5m
+        route:
+          group_by: ['alertname', 'namespace', 'job']
+          group_wait: 30s
+          group_interval: 5m
+          repeat_interval: 4h
+          receiver: 'telegram'
+          routes:
+            # Silenzia heartbeat e notifiche interne informative
+            - receiver: 'null'
+              matchers:
+                - alertname =~ "Watchdog|InfoInhibitor"
+        receivers:
+          - name: 'null'
+          - name: 'telegram'
+            telegram_configs:
+              # Valori dal Secret SOPS 05-telegram-secret.sops.yaml
+              - bot_token_file: /etc/alertmanager/secrets/alertmanager-telegram/bot-token
+                chat_id_file: /etc/alertmanager/secrets/alertmanager-telegram/chat-id
+                message_thread_id: 3   # gruppo HOMELAB, topic Alert
+                send_resolved: true
+                parse_mode: 'HTML'
+                message: |
+                  {{ if eq .Status "firing" }}🔥 <b>ALLERTA K3S: {{ .CommonLabels.alertname }}</b>{{ else }}✅ <b>RISOLTO: {{ .CommonLabels.alertname }}</b>{{ end }}
+                  <b>Severità:</b> {{ .CommonLabels.severity }}
+                  <b>Namespace:</b> {{ .CommonLabels.namespace }}
+                  {{ if .CommonAnnotations.summary }}<b>Sommario:</b> {{ .CommonAnnotations.summary }}{{ end }}
+                  {{ if .CommonAnnotations.description }}<b>Dettagli:</b> {{ .CommonAnnotations.description }}{{ end }}
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`grafana.lab.example.com`)
+      kind: Rule
+      services:
+        - name: kube-prometheus-stack-grafana
+          port: 80
+  tls:
+    certResolver: cloudflare
+    domains:
+      - main: "example.com"
+        sans:
+          - "*.example.com"
+          - "*.lab.example.com"
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: alertmanager
+  namespace: monitoring
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`alertmanager.lab.example.com`)
+      kind: Rule
+      services:
+        - name: kube-prometheus-stack-alertmanager
+          port: 9093
+  tls:
+    certResolver: cloudflare
+    domains:
+      - main: "example.com"
+        sans:
+          - "*.example.com"
+          - "*.lab.example.com"
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: grafana-public
+  namespace: monitoring
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: Host(`grafana.example.com`)
+      kind: Rule
+      services:
+        - name: kube-prometheus-stack-grafana
+          port: 80

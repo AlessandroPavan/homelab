@@ -1,0 +1,19 @@
+# TSDB di Prometheus sull'M.2 (vedi storageSpec in 03-helmrelease.yaml).
+# Il PVC lo crea l'operator dal volumeClaimTemplate: nome <template>-<pod>.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: prometheus-pv
+spec:
+  capacity:
+    storage: 12Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  claimRef:
+    namespace: monitoring
+    name: prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0
+  hostPath:
+    path: /mnt/m2/cluster/data/prometheus
+    type: DirectoryOrCreate

@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jellyfin-notifier
+  namespace: media
+  labels:
+    app: jellyfin-notifier
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jellyfin-notifier
+  template:
+    metadata:
+      labels:
+        app: jellyfin-notifier
+    spec:
+      containers:
+        - name: notifier
+          image: python:3.13-alpine
+          command: ["python", "-u", "/app/notifier.py"]
+          env:
+            - name: TZ
+              value: "Europe/Rome"
+            - name: JELLYFIN_URL
+              value: "http://jellyfin:8096"
+            - name: JELLYFIN_PUBLIC_URL
+              value: "https://jellyfin.lab.example.com"
+            # Attesa senza nuovi episodi della stessa serie prima di inviare
+            - name: QUIET_SECONDS
+              value: "180"
+            # Tetto massimo: invia comunque dopo 30 min (import molto lunghi)
+            - name: MAX_WAIT_SECONDS
+              value: "1800"
+          envFrom:
+            - secretRef:
+                name: jellyfin-notifier-secret
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 60
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+          volumeMounts:
+            - name: app
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: app
+          configMap:
+            name: jellyfin-notifier
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jellyfin-notifier
+  namespace: media
+  labels:
+    app: jellyfin-notifier
+spec:
+  type: ClusterIP
+  selector:
+    app: jellyfin-notifier
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

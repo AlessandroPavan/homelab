@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: media
+
+resources:
+  - 01-secret.example.yaml
+  - 02-notifier.yaml
+
+# Lo script è montato da ConfigMap: il suffisso hash fa ripartire il pod a ogni modifica
+configMapGenerator:
+  - name: jellyfin-notifier
+    files:
+      - notifier.py

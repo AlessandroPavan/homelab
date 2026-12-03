@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - 01-namespace.yaml
+  - 02-helmrepository.yaml
+  - 03-helmrelease.yaml
+  - 04-grafana-sso-secret.example.yaml
+  - 05-telegram-secret.example.yaml
+  - 06-homelab-rules.yaml
+  - 07-prometheus-pv.yaml
+
+configMapGenerator:
+  - name: homelab-dashboard-cluster
+    namespace: monitoring
+    files:
+      - dashboards/homelab-cluster-overview.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      annotations:
+        k8s-sidecar-target-directory: "Homelab"
+  - name: homelab-dashboard-apps
+    namespace: monitoring
+    files:
+      - dashboards/homelab-apps-overview.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      annotations:
+        k8s-sidecar-target-directory: "Homelab"
